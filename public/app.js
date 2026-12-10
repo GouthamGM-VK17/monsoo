@@ -206,6 +206,12 @@ function renderEvaluation() {
 }
 
 const workflowNodes = [...document.querySelectorAll('.workflow-node')];
+const workflowScenes = {
+  Dry: ['Dry weather illustration', 'Sun shines on a dry dirt road and golden grass'],
+  Light: ['Light rain illustration', 'Fine rain falls on a curving dirt road under a gray sky'],
+  Heavy: ['Heavy rain illustration', 'Heavy rain streaks across fields and forms puddles on the road'],
+  Extreme: ['Extreme rain illustration', 'A dense downpour obscures distant hills while water flows across the road']
+};
 
 function renderSimulation() {
   const raw = Number(get('simulation').value);
@@ -216,6 +222,10 @@ function renderSimulation() {
   get('workflow-regime').textContent = regime;
   get('workflow-error').textContent = (error > 0 ? '+' : '') + mm(error);
   get('workflow-result').textContent = mm(corrected);
+  const [caption, description] = workflowScenes[regime];
+  get('workflow-scene').dataset.regime = regime;
+  get('workflow-scene-image').setAttribute('aria-label', description);
+  get('workflow-scene-caption').textContent = caption;
 
   const selected = workflowNodes.find(node => node.getAttribute('aria-pressed') === 'true');
   const descriptions = {
