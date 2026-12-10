@@ -77,11 +77,43 @@
 </section>
 <section id="workflow" class="panel secondary" hidden>
 <h1>Model workflow</h1>
-<p>Adjust the input rainfall to see how the Random Forest corrects the forecast for the selected city.</p>
+<p>Adjust the forecast to see how rainfall and location move through the model. Select a step for details.</p>
 <label for="simulation">Simulated forecast <output id="simulation-value" for="simulation"></output></label>
 <input id="simulation" type="range" min="0" max="150" step="0.5" value="18">
-<dl id="simulation-metrics" class="readouts"></dl>
-<p id="guard"></p>
+<div class="workflow-diagram" role="group" aria-label="Rainfall correction pipeline">
+<div class="workflow-grid">
+<button class="workflow-node" type="button" data-step="forecast" aria-pressed="false" aria-controls="workflow-detail">
+<span class="workflow-label">Raw forecast</span>
+<strong id="workflow-forecast"></strong>
+</button>
+<span class="workflow-edge workflow-edge-forecast" aria-hidden="true"><i></i></span>
+<button class="workflow-node" type="button" data-step="city" aria-pressed="false" aria-controls="workflow-detail">
+<span class="workflow-label">City input</span>
+<strong id="workflow-city"></strong>
+</button>
+<span class="workflow-edge workflow-edge-city" aria-hidden="true"><i></i></span>
+<button class="workflow-node" type="button" data-step="features" aria-pressed="false" aria-controls="workflow-detail">
+<span class="workflow-label">Model features</span>
+<strong id="workflow-regime"></strong>
+<small>Rainfall regime</small>
+</button>
+<span class="workflow-edge workflow-edge-model" aria-hidden="true"><i></i></span>
+<button class="workflow-node" type="button" data-step="model" aria-pressed="false" aria-controls="workflow-detail">
+<span class="workflow-label">Random Forest</span>
+<strong id="workflow-error"></strong>
+<small>Predicted error</small>
+</button>
+<span class="workflow-edge workflow-edge-result" aria-hidden="true"><i></i></span>
+<button class="workflow-node" type="button" data-step="result" aria-pressed="true" aria-controls="workflow-detail">
+<span class="workflow-label">Corrected forecast</span>
+<strong id="workflow-result"></strong>
+</button>
+</div>
+<div class="workflow-detail" id="workflow-detail" aria-live="polite">
+<h2 id="workflow-detail-title">Corrected forecast</h2>
+<p id="workflow-detail-description"></p>
+</div>
+</div>
 </section>
 <section id="about" class="panel secondary" hidden>
 <h1>About Monsoon AI</h1>

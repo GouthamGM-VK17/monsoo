@@ -205,12 +205,28 @@ function renderEvaluation() {
     'regime_ablation_' + metric + '.csv');
 }
 
+const workflowNodes = [...document.querySelectorAll('.workflow-node')];
+
 function renderSimulation() {
   const raw = Number(get('simulation').value);
-  const data = predict(raw, city);
+  const { regime, error, corrected } = predict(raw, city);
   get('simulation-value').textContent = mm(raw);
-  metrics('simulation-metrics', [['Rainfall regime',data.regime],['Predicted error',mm(data.error)],['Corrected rainfall',mm(data.corrected)],['Trees',model.trees.length]]);
-  get('guard').textContent = raw === 0 ? 'The dry rule keeps corrected rainfall at zero.' : 'Corrected rainfall equals the input plus the predicted error, with a minimum of zero.';
+  get('workflow-forecast').textContent = mm(raw);
+  get('workflow-city').textContent = city;
+  get('workflow-regime').textContent = regime;
+  get('workflow-error').textContent = (error > 0 ? '+' : '') + mm(error);
+  get('workflow-result').textContent = mm(corrected);
+
+  const selected = workflowNodes.find(node => node.getAttribute('aria-pressed') === 'true');
+  const descriptions = {
+    forecast: 'The simulated daily rainfall total represents the raw weather forecast before correction.',
+    city: 'The selected city is encoded as an input so the model can account for local forecast errors.',
+    features: 'The model receives the raw amount, its regime, and the city. The regimes are Dry (0 mm), Light (above 0 to 20 mm), Heavy (above 20 to 50 mm), and Extreme (above 50 mm).',
+    model: 'The Random Forest averages the error predictions from its ' + model.trees.length + ' trees. A positive error increases the forecast.',
+    result: raw === 0 ? 'The dry rule keeps corrected rainfall at zero.' : 'The predicted error is added to the raw forecast, with a minimum of zero.'
+  };
+  get('workflow-detail-title').textContent = selected.querySelector('.workflow-label').textContent;
+  get('workflow-detail-description').textContent = descriptions[selected.dataset.step];
 }
 
 function showView(next) {
@@ -271,6 +287,10 @@ async function init() {
   get('from').onchange = get('to').onchange = () => renderHistory();
   get('error-metric').onchange = renderEvaluation;
   get('simulation').oninput = renderSimulation;
+  workflowNodes.forEach(node => node.onclick = () => {
+    workflowNodes.forEach(step => step.setAttribute('aria-pressed', String(step === node)));
+    renderSimulation();
+  });
   showView('live');
 }
 
