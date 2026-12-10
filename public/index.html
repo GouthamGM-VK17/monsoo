@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Live Karnataka weather and Random Forest rainfall estimates.">
+<title>Monsoon AI — Karnataka Weather</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<main id="top" class="dashboard">
+<aside class="sidebar">
+<a class="brand" href="#top"><i></i>Monsoon AI</a>
+<nav class="navigation" aria-label="Dashboard views">
+<button data-view="live" aria-current="page">Live weather</button>
+<button data-view="history">Rainfall records</button>
+<button data-view="evaluation">Model evaluation</button>
+<button data-view="workflow">Model workflow</button>
+<button data-view="about">About</button>
+</nav>
+<div class="side-content">
+<label for="location" class="label">KARNATAKA LOCATION</label>
+<select id="location"></select>
+</div>
+<section class="location-panel">
+<p class="label">SELECTED LOCATION</p>
+<div class="globe" aria-hidden="true"><span></span></div>
+<p id="sidebar-city"></p>
+</section>
+</aside>
+<section class="content" aria-label="Monsoon AI">
+<header class="topbar">
+<div class="position"><span aria-hidden="true">⌖</span><strong id="city"></strong><span class="divider"></span><span id="date">Karnataka, India</span></div>
+<button id="unit" class="pill" type="button">°C / °F</button>
+</header>
+<section id="live" class="panel">
+<p id="status" role="status"></p>
+<div id="live-data" hidden>
+<div class="overview">
+<div class="current">
+<div class="reading"><span id="amount"></span><span class="millimeters">mm</span></div>
+<p class="label">MODEL-CORRECTED RAINFALL</p>
+<h1 id="condition"></h1>
+</div>
+<div class="context">
+<dl class="readouts" id="forecast-metrics"></dl>
+</div>
+</div>
+<section class="forecast" aria-label="Seven-day forecast">
+<div class="forecast-heading"><span class="label">7-DAY RAINFALL OUTLOOK</span><button id="refresh" class="text-button">Refresh forecast</button></div>
+<div class="chart">
+<svg viewBox="0 0 700 88" preserveAspectRatio="none" id="chart" aria-hidden="true"><path id="line" fill="none" stroke="#ece8e0" stroke-opacity=".68" stroke-width="1.3" vector-effect="non-scaling-stroke"/></svg>
+<div id="days" class="days"></div>
+</div>
+</section>
+</div>
+<button id="retry" class="pill" hidden>Retry forecast</button>
+</section>
+<section id="history" class="panel secondary" hidden>
+<h1>Rainfall records</h1>
+<p id="history-dates"></p>
+<div class="date-fields"><label>From<input type="date" id="from"></label><label>To<input type="date" id="to"></label></div>
+<p id="history-status" role="status"></p>
+<dl id="history-metrics" class="readouts"></dl>
+<div id="history-chart"></div>
+<div id="history-table"></div>
+<p class="data-credit">Weather data by <a href="https://open-meteo.com/">Open-Meteo</a></p>
+</section>
+<section id="evaluation" class="panel secondary" hidden>
+<h1>Model evaluation</h1>
+<p id="evaluation-context"></p>
+<label for="error-metric">Error metric</label>
+<select id="error-metric"><option value="mae">MAE</option><option value="rmse">RMSE</option></select>
+<div id="evaluation-table"></div>
+<p id="evaluation-summary"></p>
+</section>
+<section id="workflow" class="panel secondary" hidden>
+<h1>Model workflow</h1>
+<p>Adjust the input rainfall to see how the Random Forest corrects the forecast for the selected city.</p>
+<label for="simulation">Simulated forecast <output id="simulation-value" for="simulation"></output></label>
+<input id="simulation" type="range" min="0" max="150" step="0.5" value="18">
+<dl id="simulation-metrics" class="readouts"></dl>
+<p id="guard"></p>
+</section>
+<section id="about" class="panel secondary" hidden>
+<h1>About Monsoon AI</h1>
+<p>Monsoon AI is an academic project that estimates rainfall forecast errors for Bengaluru, Mysuru, and Mangaluru.</p>
+<p>Open-Meteo supplies the seven-day forecast. A Random Forest uses the forecast amount, rainfall regime, and city to predict an adjustment. Corrected rainfall is floored at zero, and dry forecasts stay at zero.</p>
+<p id="model-details"></p>
+<p>Forecast and reanalysis data from <a href="https://open-meteo.com/">Open-Meteo</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+<p>The historical reference values are reanalysis estimates. Model evaluation shows the previous-day historical backtest. The seven-day outlook uses the same correction at every horizon.</p>
+</section>
+</section>
+</main>
+<section id="details" class="details" aria-labelledby="details-heading" hidden>
+<header class="topbar"><h2 id="details-heading">Seven-day rainfall comparison</h2></header>
+<div id="comparison-chart"></div>
+<div id="forecast-table"></div>
+<p class="data-credit">Weather data by <a href="https://open-meteo.com/">Open-Meteo</a></p>
+</section>
+</body>
+</html>
