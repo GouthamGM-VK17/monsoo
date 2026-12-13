@@ -1,12 +1,16 @@
-const locations = { Bengaluru: [12.9716,77.5946], Mysuru: [12.2958,76.6394], Mangaluru: [12.9141,74.8560] };
+import { locations, dailyFields, timezone, previousYear, shiftDate, archiveWeek, archiveURL, dailyWeather } from './weather.mjs';
 const get = id => document.getElementById(id);
 const nav = [...document.querySelectorAll('[data-view]')];
 const days = get('days');
 const cache = new Map();
 let city = 'Bengaluru';
 let page = 'live';
-let selected = 0;
-let forecast = [];
+let liveIndex = 0;
+let weather = [];
+const archive = previousYear();
+const annualData = new Map();
+let archiveDate = archive.sameDay;
+let week = archiveWeek(archiveDate, archive);
 let model;
 let activeRequest;
 function loadUnit() {
@@ -74,86 +78,183 @@ function table(id, headers, rows, filename) {
   };
 }
 
-function renderLive() {
-  const day = forecast[selected];
-  if (!day || page !== 'live') return;
+function renderWeather() {
+  const historical = page === 'previous';
+  if (!historical && page !== 'live') return;
+  const selected = historical ? weather.findIndex(row => row.date === archiveDate) : liveIndex;
+  const day = weather[selected];
+  if (!day) return;
+
   get('status').textContent = '';
-  get('live-data').hidden = false;
+  get('weather-data').hidden = false;
   get('details').hidden = false;
-  get('date').textContent = dateLabel(day.date, { weekday:'long', month:'long', day:'numeric' });
-  get('amount').textContent = day.corrected.toFixed(1);
+  get('amount').textContent = day.amount.toFixed(1);
   get('condition').textContent = day.regime === 'Dry' ? 'Dry conditions' : day.regime + ' rainfall';
-  metrics('forecast-metrics', [['Original forecast',mm(day.raw)],['Predicted error',mm(day.error)],['High',temperature(day.max)],['Low',temperature(day.min)]]);
-  const scale = Math.max(1, ...forecast.map(item => item.corrected));
-  const points = forecast.map((item, index) => ({ x: 50 + index * 100, y: 75 - item.corrected / scale * 61 }));
+  get('archive-source').hidden = !historical;
+  get('refresh').hidden = historical;
+  get('week-controls').hidden = !historical;
+  get('rain-label').textContent = historical ? 'HISTORICAL RAINFALL' : 'MODEL-CORRECTED RAINFALL';
+  const readings = [];
+  if (historical) {
+    get('date').textContent = dateLabel(day.date, { weekday:'long' });
+    get('archive-date').value = day.date;
+    get('earlier').disabled = week.first === archive.first;
+    get('later').disabled = week.last === archive.last;
+    get('week-title').textContent = '7-DAY RAINFALL · ' + archive.year;
+    const total = weather.reduce((sum, row) => sum + row.amount, 0);
+    readings.push(['7-day total', mm(total)], ['Rainy days', weather.filter(row => row.amount > 0).length + ' / 7']);
+  } else {
+    get('date').textContent = dateLabel(day.date, { weekday:'long', month:'long', day:'numeric' });
+    get('week-title').textContent = '7-DAY RAINFALL OUTLOOK';
+    readings.push(['Original forecast', mm(day.raw)], ['Predicted error', mm(day.error)]);
+  }
+  metrics('forecast-metrics', [...readings, ['High', temperature(day.max)], ['Low', temperature(day.min)]]);
+  renderWeek(selected, historical);
+  renderWeatherDetails(historical);
+}
+
+function renderWeek(selected, historical) {
+  const scale = Math.max(1, ...weather.map(item => item.amount));
+  const points = weather.map((item, index) => ({ x: 50 + index * 100, y: 75 - item.amount / scale * 61 }));
   const curves = points.slice(1).map((point, index) => {
     const prev = points[index];
     const mid = (prev.x + point.x) / 2;
     return 'C' + mid + ' ' + prev.y + ' ' + mid + ' ' + point.y + ' ' + point.x + ' ' + point.y;
   });
   get('line').setAttribute('d', 'M0 ' + points[0].y + ' H50 ' + curves.join(' ') + ' H700');
-  days.replaceChildren(...forecast.map((item, i) => {
+  days.replaceChildren(...weather.map((item, i) => {
     const button = document.createElement('button');
-    const label = i === 0 ? 'Today' : dateLabel(item.date, { weekday:'short' });
+    const label = !historical && i === 0 ? 'Today' : dateLabel(item.date, { weekday:'short' });
+    const shortDate = historical ? '<time datetime="' + item.date + '">' +
+      dateLabel(item.date, { day:'numeric', month:'short' }) + '</time>' : '';
+    const description = historical
+      ? dateLabel(item.date, { dateStyle:'full' }) + ', historical rainfall '
+      : label + ', corrected rainfall ';
     button.className = 'day';
     button.setAttribute('aria-pressed', i === selected);
-    button.setAttribute('aria-label', label + ', corrected rainfall ' + mm(item.corrected));
-    button.innerHTML = '<span>' + label + '</span><span class="marker" aria-hidden="true" style="top:calc(30px + var(--chart-height) * ' + points[i].y / 88 + ')"></span><b>' + item.corrected.toFixed(1) + '<small> mm</small></b>';
-    button.onclick = () => { selected = i; renderLive(); days.children[i].focus(); };
+    button.setAttribute('aria-label', description + mm(item.amount));
+    button.style.setProperty('--point', points[i].y / 88);
+    button.innerHTML = '<span>' + label + shortDate + '</span><span class="marker" aria-hidden="true"></span><b>' +
+      item.amount.toFixed(1) + '<small> mm</small></b>';
+    button.onclick = () => {
+      if (historical) archiveDate = item.date;
+      else liveIndex = i;
+      renderWeather();
+      days.children[i].focus({ preventScroll:true });
+    };
     return button;
   }));
-  plot('comparison-chart', [
-    { label:'Open-Meteo forecast', values:forecast.map(item => item.raw) },
-    { label:'Model-corrected rainfall', values:forecast.map(item => item.corrected) }
-  ]);
-  const unit = fahrenheit ? '°F' : '°C';
-  table('forecast-table', ['Date','Original (mm)','Error (mm)','Corrected (mm)','Regime','High (' + unit + ')','Low (' + unit + ')'],
-    forecast.map(item => [item.date,item.raw.toFixed(2),item.error.toFixed(2),item.corrected.toFixed(2),item.regime,temperature(item.max).split(' ')[0],temperature(item.min).split(' ')[0]]),
-    city + '_forecast.csv');
 }
 
-async function loadForecast(force = false) {
+function renderWeatherDetails(historical) {
+  const unit = fahrenheit ? '°F' : '°C';
+  const temperatures = ['High (' + unit + ')','Low (' + unit + ')'];
+  const lastColumns = item => [item.regime, temperature(item.max).split(' ')[0], temperature(item.min).split(' ')[0]];
+  if (historical) {
+    get('details-heading').textContent = city + ' rainfall · ' +
+      dateLabel(week.first, { day:'numeric', month:'short' }) + ' – ' +
+      dateLabel(week.last, { day:'numeric', month:'short', year:'numeric' });
+    plot('comparison-chart', [{ label:'Historical rainfall (reanalysis)', values:weather.map(item => item.amount) }]);
+    table('forecast-table', ['Date','Historical rainfall (mm)','Regime',...temperatures],
+      weather.map(item => [item.date, item.amount.toFixed(2), ...lastColumns(item)]),
+      city + '_weather_' + week.first + '_to_' + week.last + '.csv');
+  } else {
+    get('details-heading').textContent = 'Seven-day rainfall comparison';
+    plot('comparison-chart', [
+      { label:'Open-Meteo forecast', values:weather.map(item => item.raw) },
+      { label:'Model-corrected rainfall', values:weather.map(item => item.amount) }
+    ]);
+    table('forecast-table', ['Date','Original (mm)','Error (mm)','Corrected (mm)','Regime',...temperatures],
+      weather.map(item => [item.date, item.raw.toFixed(2), item.error.toFixed(2), item.amount.toFixed(2), ...lastColumns(item)]),
+      city + '_forecast.csv');
+  }
+}
+
+async function readDaily(url, signal) {
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error('Weather request failed');
+  return (await response.json()).daily;
+}
+
+async function fetchForecast(location, signal) {
+  const [latitude, longitude] = locations[location];
+  const params = new URLSearchParams({ latitude, longitude, daily:dailyFields, timezone, forecast_days:7 });
+  const daily = await readDaily('https://api.open-meteo.com/v1/forecast?' + params, signal);
+  const first = daily.time[0];
+  return dailyWeather(daily, first, shiftDate(first, 6)).map(({ date, rain, min, max }) => {
+    const result = predict(rain, location);
+    return { date, min, max, ...result, amount:result.corrected };
+  });
+}
+
+async function fetchArchive(location, { first, last }, signal) {
+  const key = location + '-' + archive.year;
+  if (!annualData.has(key)) {
+    try {
+      const daily = await readDaily('archive/' + key + '.json', signal);
+      annualData.set(key, dailyWeather(daily, archive.first, archive.last));
+    } catch (error) {
+      if (signal.aborted) throw error;
+      // The deployed snapshot may be unavailable or from an earlier calendar year.
+      annualData.set(key, null);
+    }
+  }
+  const annual = annualData.get(key);
+  const rows = annual
+    ? annual.filter(row => row.date >= first && row.date <= last)
+    : dailyWeather(await readDaily(archiveURL(location, first, last), signal), first, last);
+  return rows.map(row => ({ ...row, amount:row.rain, regime:classify(row.rain) }));
+}
+
+async function loadWeather(force = false) {
   activeRequest?.abort();
   const request = new AbortController();
   activeRequest = request;
   const location = city;
-  const saved = cache.get(location);
+  const historical = page === 'previous';
+  const key = historical ? location + '-' + week.first : location;
+  const saved = cache.get(key);
   get('retry').hidden = true;
-  get('live-data').hidden = true;
+  get('weather-data').hidden = true;
   get('details').hidden = true;
-  get('date').textContent = 'Karnataka, India';
-  if (!force && saved && Date.now() - saved.time < 900000) {
-    forecast = saved.forecast;
-    renderLive();
+  get('date').textContent = historical ? dateLabel(archiveDate, { weekday:'long' }) : 'Karnataka, India';
+  if (historical) get('archive-date').value = archiveDate;
+  if (!force && saved && (historical || Date.now() - saved.time < 900000)) {
+    weather = saved.rows;
+    renderWeather();
     return;
   }
-  get('status').textContent = 'Loading the seven-day forecast…';
+  get('status').textContent = historical ? 'Loading historical weather…' : 'Loading the seven-day forecast…';
   const timer = setTimeout(() => request.abort(), 15000);
   try {
-    const [latitude,longitude] = locations[location];
-    const params = new URLSearchParams({ latitude, longitude, daily:'precipitation_sum,temperature_2m_max,temperature_2m_min', timezone:'Asia/Kolkata', forecast_days:7 });
-    const response = await fetch('https://api.open-meteo.com/v1/forecast?' + params, { signal:request.signal });
-    if (!response.ok) throw new Error('Weather service request failed');
-    const { daily } = await response.json();
-    const rows = daily.time.map((day, i) => {
-      const raw = daily.precipitation_sum[i];
-      const max = daily.temperature_2m_max[i];
-      const min = daily.temperature_2m_min[i];
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || ![raw,max,min].every(Number.isFinite)) throw new Error('Missing forecast value');
-      return { date:day, max, min, ...predict(raw, location) };
-    });
-    if (rows.length !== 7) throw new Error('Incomplete forecast');
+    const rows = historical
+      ? await fetchArchive(location, week, request.signal)
+      : await fetchForecast(location, request.signal);
     if (activeRequest !== request) return;
-    cache.set(location,{ time:Date.now(), forecast:rows });
-    forecast = rows;
-    renderLive();
+    if (rows.length !== 7) throw new Error('Incomplete week');
+    cache.set(key, { time:Date.now(), rows });
+    weather = rows;
+    renderWeather();
   } catch {
-    if (activeRequest !== request || page !== 'live') return;
-    get('status').textContent = 'Could not load the live forecast. Try refreshing in a moment.';
+    if (activeRequest !== request) return;
+    get('status').textContent = historical
+      ? 'Historical weather is unavailable for this week. Choose another date or try again.'
+      : 'Could not load the live forecast. Try refreshing in a moment.';
+    get('retry').textContent = historical ? 'Retry historical weather' : 'Retry forecast';
     get('retry').hidden = false;
   } finally {
     clearTimeout(timer);
   }
+}
+
+function selectArchiveDate(day, first = day) {
+  archiveDate = day < archive.first ? archive.first : day > archive.last ? archive.last : day;
+  week = archiveWeek(first, archive);
+  loadWeather();
+}
+
+function moveWeek(offset) {
+  selectArchiveDate(shiftDate(archiveDate, offset), shiftDate(week.first, offset));
 }
 
 function renderHistory(resetDates = false) {
@@ -240,21 +341,25 @@ function renderSimulation() {
 }
 
 function showView(next) {
-  if (next !== 'live') {
+  const isWeather = next === 'live' || next === 'previous';
+  if (!isWeather) {
     activeRequest?.abort();
     activeRequest = undefined;
   }
   page = next;
   nav.forEach(button => {
     const current = button.dataset.view === next;
-    get(button.dataset.view).hidden = !current;
+    if (!['live','previous'].includes(button.dataset.view)) get(button.dataset.view).hidden = !current;
     if (current) button.setAttribute('aria-current','page');
     else button.removeAttribute('aria-current');
   });
-  get('unit').hidden = next !== 'live';
+  get('weather').hidden = !isWeather;
+  get('weather').classList.toggle('archive', next === 'previous');
+  get('archive-date').hidden = next !== 'previous';
+  get('unit').hidden = !isWeather;
   get('details').hidden = true;
   get('date').textContent = 'Karnataka, India';
-  if (next === 'live') loadForecast();
+  if (isWeather) loadWeather();
   if (next === 'history') renderHistory(true);
   if (next === 'evaluation') renderEvaluation();
   if (next === 'workflow') renderSimulation();
@@ -283,17 +388,37 @@ async function init() {
       // Unit switching still works when the browser blocks persistent storage.
     }
     get('unit').textContent = fahrenheit ? '°F / °C' : '°C / °F';
-    if (!get('live-data').hidden) renderLive();
+    if (!get('weather').hidden && !get('weather-data').hidden) renderWeather();
   };
   get('location').onchange = event => {
     city = event.target.value;
-    selected = 0;
+    liveIndex = 0;
     get('city').textContent = city;
     get('sidebar-city').textContent = city + ', Karnataka';
     showView(page);
   };
-  nav.forEach(button => button.onclick = () => showView(button.dataset.view));
-  get('refresh').onclick = get('retry').onclick = () => loadForecast(true);
+  nav.forEach(button => button.onclick = () => {
+    const next = button.dataset.view;
+    if (next === 'previous' || location.hash === '#previous') {
+      history.replaceState(null, '', location.pathname + location.search + (next === 'previous' ? '#previous' : ''));
+    }
+    showView(next);
+  });
+  get('refresh').onclick = get('retry').onclick = () => loadWeather(true);
+  const picker = get('archive-date');
+  picker.min = archive.first;
+  picker.max = archive.last;
+  picker.value = archiveDate;
+  picker.onchange = () => {
+    if (!picker.value || !picker.validity.valid) {
+      picker.value = archiveDate;
+      return;
+    }
+    selectArchiveDate(picker.value);
+  };
+  get('earlier').onclick = () => moveWeek(-7);
+  get('later').onclick = () => moveWeek(7);
+  get('anniversary').onclick = () => selectArchiveDate(archive.sameDay);
   get('from').onchange = get('to').onchange = () => renderHistory();
   get('error-metric').onchange = renderEvaluation;
   get('simulation').oninput = renderSimulation;
@@ -301,7 +426,10 @@ async function init() {
     workflowNodes.forEach(step => step.setAttribute('aria-pressed', String(step === node)));
     renderSimulation();
   });
-  showView('live');
+  window.addEventListener('hashchange', () => {
+    if (location.hash === '#previous' && page !== 'previous') showView('previous');
+  });
+  showView(location.hash === '#previous' ? 'previous' : 'live');
 }
 
 init();

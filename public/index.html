@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Live Karnataka weather and Random Forest rainfall estimates.">
+<meta name="description" content="Live and previous-year Karnataka weather and Random Forest rainfall estimates.">
 <title>Monsoon AI — Karnataka Weather</title>
 <link rel="stylesheet" href="style.css">
 <script type="module" src="app.js"></script>
@@ -14,6 +14,7 @@
 <a class="brand" href="#top"><i></i>Monsoon AI</a>
 <nav class="navigation" aria-label="Dashboard views">
 <button data-view="live" aria-current="page">Live weather</button>
+<button data-view="previous">Previous year</button>
 <button data-view="history">Rainfall records</button>
 <button data-view="evaluation">Model evaluation</button>
 <button data-view="workflow">Model workflow</button>
@@ -31,24 +32,39 @@
 </aside>
 <section class="content" aria-label="Monsoon AI">
 <header class="topbar">
-<div class="position"><span aria-hidden="true">⌖</span><strong id="city"></strong><span class="divider"></span><span id="date">Karnataka, India</span></div>
+<div class="position"><span aria-hidden="true">⌖</span><strong id="city"></strong><span class="divider"></span><span id="date">Karnataka, India</span>
+<input type="date" id="archive-date" aria-label="Choose a date in the previous year" hidden>
+</div>
 <button id="unit" class="pill" type="button">°C / °F</button>
 </header>
-<section id="live" class="panel">
+<section id="weather" class="panel">
 <p id="status" role="status"></p>
-<div id="live-data" hidden>
+<div id="weather-data" hidden>
 <div class="overview">
 <div class="current">
 <div class="reading"><span id="amount"></span><span class="millimeters">mm</span></div>
-<p class="label">MODEL-CORRECTED RAINFALL</p>
+<p class="label" id="rain-label">MODEL-CORRECTED RAINFALL</p>
 <h1 id="condition"></h1>
+<p class="archive-source" id="archive-source" hidden>Historical estimate from Open-Meteo reanalysis</p>
 </div>
 <div class="context">
 <dl class="readouts" id="forecast-metrics"></dl>
 </div>
 </div>
-<section class="forecast" aria-label="Seven-day forecast">
-<div class="forecast-heading"><span class="label">7-DAY RAINFALL OUTLOOK</span><button id="refresh" class="text-button">Refresh forecast</button></div>
+<section class="forecast" aria-labelledby="week-title">
+<div class="forecast-heading">
+<span class="label" id="week-title">7-DAY RAINFALL OUTLOOK</span>
+<button id="refresh" class="text-button">Refresh forecast</button>
+<div class="week-controls" id="week-controls" hidden>
+<button id="anniversary" class="text-button">This day last year</button>
+<button id="earlier" class="pill" aria-label="Previous week" title="Previous week">
+<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m12 5-5 5 5 5"/></svg>
+</button>
+<button id="later" class="pill" aria-label="Next week" title="Next week">
+<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 5 5 5-5 5"/></svg>
+</button>
+</div>
+</div>
 <div class="chart">
 <svg viewBox="0 0 700 88" preserveAspectRatio="none" id="chart" aria-hidden="true"><path id="line" fill="none" stroke="#ece8e0" stroke-opacity=".68" stroke-width="1.3" vector-effect="non-scaling-stroke"/></svg>
 <div id="days" class="days"></div>
@@ -123,6 +139,7 @@
 <h1>About Monsoon AI</h1>
 <p>Monsoon AI is an academic project that estimates rainfall forecast errors for Bengaluru, Mysuru, and Mangaluru.</p>
 <p>Open-Meteo supplies the seven-day forecast. A Random Forest uses the forecast amount, rainfall regime, and city to predict an adjustment. Corrected rainfall is floored at zero, and dry forecasts stay at zero.</p>
+<p>Previous year shows daily rainfall and temperature estimates from the <a href="https://open-meteo.com/en/docs/historical-weather-api">Open-Meteo historical archive</a>. Dates follow Karnataka time. Rainfall regimes use the archived daily totals, with no forecast correction.</p>
 <p id="model-details"></p>
 <p>Forecast and reanalysis data from <a href="https://open-meteo.com/">Open-Meteo</a> under <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
 <p>The historical reference values are reanalysis estimates. Model evaluation shows the previous-day historical backtest. The seven-day outlook uses the same correction at every horizon.</p>
